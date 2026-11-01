@@ -119,6 +119,11 @@ function createEncryptionStore() {
             const identityPaths = configRecipients
               .filter(r => r.identity_file)
               .map(r => r.identity_file!);
+            // Own identity (Vault Settings → Your Identity) is what decrypts our blocks
+            const ownIdentity = config.encryption.own_identity;
+            if (ownIdentity && !identityPaths.includes(ownIdentity)) {
+              identityPaths.push(ownIdentity);
+            }
 
             await setupRecipientsEncryption(publicKeys, identityPaths);
             setIsUnlocked(true);
