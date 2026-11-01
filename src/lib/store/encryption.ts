@@ -120,7 +120,8 @@ function createEncryptionStore() {
               .filter(r => r.identity_file)
               .map(r => r.identity_file!);
             // Own identity (Vault Settings → Your Identity) is what decrypts our blocks
-            const ownIdentity = config.encryption.own_identity;
+            // Older configs only have identity_file (migration to own_identity happens lazily in the dialog)
+            const ownIdentity = config.encryption.own_identity || config.encryption.identity_file;
             if (ownIdentity && !identityPaths.includes(ownIdentity)) {
               identityPaths.push(ownIdentity);
             }
