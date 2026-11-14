@@ -10,6 +10,7 @@ import { EditorModeToggle, EditorMode } from "./EditorModeToggle";
 import { FrontmatterEditor } from "./FrontmatterEditor";
 import { parseNote, serializeNote } from "../lib/frontmatter/parser";
 import { Frontmatter } from "../lib/frontmatter/types";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { encryptionStore } from "../lib/store/encryption";
 import { presenting } from "../lib/store/presentation";
 import { contentToSave } from "../lib/encryptedSave";
@@ -132,6 +133,12 @@ export function EditorWithPreview(props: EditorWithPreviewProps) {
   const handleSaveDecrypted = async () => {
     const decrypted = decryptedContent();
     if (!decrypted) return;
+    // Irreversible for git history → explicit confirm (native confirm() doesn't work in Tauri)
+    const ok = await ask(
+      "The note will be saved as plain text on disk and in git history.",
+      { title: "Remove encryption?", kind: "warning", okLabel: "Remove encryption", cancelLabel: "Cancel" }
+    );
+    if (!ok) return;
 
     props.onChange?.(decrypted);
     setIsEncrypted(false);

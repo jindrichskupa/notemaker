@@ -4,6 +4,7 @@
 
 import { createSignal, Show, createEffect, on } from "solid-js";
 import { notebookStore } from "../lib/store/notebook";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { encryptionStore } from "../lib/store/encryption";
 import { presenting } from "../lib/store/presentation";
 import { isContentEncrypted, encryptBlock, decryptBlock, updateNotebookBlock } from "../lib/fs";
@@ -175,6 +176,12 @@ export function NotebookBlock(props: NotebookBlockProps) {
   const handleSaveDecrypted = async () => {
     const decrypted = decryptedContent();
     if (!decrypted) return;
+    // Irreversible for git history → explicit confirm (native confirm() doesn't work in Tauri)
+    const ok = await ask(
+      "The block will be saved as plain text on disk and in git history.",
+      { title: "Remove encryption?", kind: "warning", okLabel: "Remove encryption", cancelLabel: "Cancel" }
+    );
+    if (!ok) return;
 
     try {
       await updateNotebookBlock(props.notebookPath, props.id, decrypted);
