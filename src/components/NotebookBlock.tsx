@@ -2,9 +2,10 @@
  * Individual block component for notebook editor
  */
 
-import { createSignal, Show, createEffect } from "solid-js";
+import { createSignal, Show, createEffect, on } from "solid-js";
 import { notebookStore } from "../lib/store/notebook";
 import { encryptionStore } from "../lib/store/encryption";
+import { presenting } from "../lib/store/presentation";
 import { isContentEncrypted, encryptBlock, decryptBlock, updateNotebookBlock } from "../lib/fs";
 import { CodeBlockEditor } from "./CodeBlockEditor";
 import { MarkdownBlockEditor } from "./MarkdownBlockEditor";
@@ -62,6 +63,8 @@ export function NotebookBlock(props: NotebookBlockProps) {
   const [decryptedContent, setDecryptedContent] = createSignal<string | null>(null);
   const [isEncrypting, setIsEncrypting] = createSignal(false);
   const [encryptionError, setEncryptionError] = createSignal<string | null>(null);
+  // Decrypted text edited but not yet re-encrypted (lives only in memory)
+  const [plainDirty, setPlainDirty] = createSignal(false);
 
   // Read block data directly from store
   const block = () => notebookStore.getBlock(props.id);
@@ -131,11 +134,14 @@ export function NotebookBlock(props: NotebookBlockProps) {
   // Perform decryption after unlock
   const doDecrypt = async () => {
     const content = blockContent();
-    if (!content || !isEncrypted()) return;
+    if (!content || !isEncrypted() || presenting()) return;
 
     try {
       const decrypted = await decryptBlock(content);
+      // Decrypt finished after presentation started → keep locked
+      if (presenting()) return;
       setDecryptedContent(decrypted);
+      setPlainDirty(false);
       setIsEncrypted(true);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -198,6 +204,21 @@ export function NotebookBlock(props: NotebookBlockProps) {
     }
   };
 
+  // Presentation start: lock plaintext. Unsaved edits get re-encrypted, not dropped.
+  // If re-encrypt can't run (session locked), plaintext stays in memory; render guard hides it.
+  createEffect(
+    on(
+      presenting,
+      (p) => {
+        if (!p || decryptedContent() === null) return;
+        if (plainDirty()) void handleReEncrypt();
+        else setDecryptedContent(null);
+      },
+      { defer: true }
+    )
+  );
+  const hideEncrypted = () => presenting() && isEncrypted();
+
   const handleFocus = () => {
     notebookStore.setActiveBlockId(props.id);
   };
@@ -206,6 +227,7 @@ export function NotebookBlock(props: NotebookBlockProps) {
     // If we're editing decrypted content, update the decrypted state
     if (isEncrypted() && decryptedContent() !== null) {
       setDecryptedContent(content);
+      setPlainDirty(true);
     } else {
       notebookStore.updateBlockContent(props.id, content);
     }
@@ -247,7 +269,7 @@ export function NotebookBlock(props: NotebookBlockProps) {
         {/* Block actions */}
         <div class={`flex items-center gap-1 ${isHovered() || isActive() ? "opacity-100" : "opacity-0"} transition-opacity`}>
           {/* Lock toggle: empty = not encrypted, filled yellow = encrypted */}
-          <Show when={blockContent()}>
+          <Show when={blockContent() && !presenting()}>
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -290,7 +312,7 @@ export function NotebookBlock(props: NotebookBlockProps) {
           </Show>
 
           {/* Eye toggle: show/hide plaintext (only when encrypted) */}
-          <Show when={isEncrypted()}>
+          <Show when={isEncrypted() && !presenting()}>
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -437,8 +459,12 @@ export function NotebookBlock(props: NotebookBlockProps) {
           </div>
         </Show>
 
+        <Show when={hideEncrypted()}>
+          <div class="text-center text-gray-500 text-sm" style={{ padding: "16px" }}>🔒 Šifrovaný obsah skryt</div>
+        </Show>
+
         {/* Encrypted block - show placeholder */}
-        <Show when={isEncrypted() && !decryptedContent()}>
+        <Show when={isEncrypted() && !decryptedContent() && !presenting()}>
           <div
             class="flex items-center justify-center text-center text-gray-500 text-sm"
             style={{ padding: "16px" }}
@@ -458,7 +484,7 @@ export function NotebookBlock(props: NotebookBlockProps) {
         </Show>
 
         {/* Normal or decrypted content */}
-        <Show when={!isEncrypted() || decryptedContent()}>
+        <Show when={!isEncrypted() || (decryptedContent() && !presenting())}>
           <Show
             when={!isMarkdown(blockLanguage())}
             fallback={

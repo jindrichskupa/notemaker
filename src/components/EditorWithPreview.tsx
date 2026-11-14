@@ -2,7 +2,7 @@
  * Editor with mode toggle and preview support
  */
 
-import { createSignal, createMemo, Show, Switch, Match, onMount, createEffect } from "solid-js";
+import { createSignal, createMemo, Show, Switch, Match, onMount, createEffect, on } from "solid-js";
 import { Editor, EditorProps } from "./Editor";
 import { Preview } from "./Preview";
 import { SplitView } from "./SplitView";
@@ -11,6 +11,8 @@ import { FrontmatterEditor } from "./FrontmatterEditor";
 import { parseNote, serializeNote } from "../lib/frontmatter/parser";
 import { Frontmatter } from "../lib/frontmatter/types";
 import { encryptionStore } from "../lib/store/encryption";
+import { presenting } from "../lib/store/presentation";
+import { contentToSave } from "../lib/encryptedSave";
 import { isContentEncrypted, encryptBlock, decryptBlock } from "../lib/fs";
 
 const STORAGE_KEY = "notemaker:editor-mode";
@@ -31,6 +33,8 @@ export function EditorWithPreview(props: EditorWithPreviewProps) {
   const [decryptedContent, setDecryptedContent] = createSignal<string | null>(null);
   const [isEncrypting, setIsEncrypting] = createSignal(false);
   const [encryptionError, setEncryptionError] = createSignal<string | null>(null);
+  // Decrypted text edited but not yet re-encrypted (lives only in memory)
+  const [plainDirty, setPlainDirty] = createSignal(false);
 
   // Check if content is encrypted
   createEffect(async () => {
@@ -92,11 +96,14 @@ export function EditorWithPreview(props: EditorWithPreviewProps) {
     }
 
     const content = props.content;
-    if (!content || !isEncrypted()) return;
+    if (!content || !isEncrypted() || presenting()) return;
 
     try {
       const decrypted = await decryptBlock(content);
+      // Decrypt finished after presentation started → keep locked
+      if (presenting()) return;
       setDecryptedContent(decrypted);
+      setPlainDirty(false);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setEncryptionError(`Failed to decrypt: ${msg}`);
@@ -135,9 +142,37 @@ export function EditorWithPreview(props: EditorWithPreviewProps) {
   const handleContentChange = (newContent: string) => {
     if (isEncrypted() && decryptedContent() !== null) {
       setDecryptedContent(newContent);
+      setPlainDirty(true);
     } else {
       props.onChange?.(newContent);
     }
+  };
+
+  // Presentation start: lock plaintext. Unsaved edits get re-encrypted, not dropped.
+  // If re-encrypt can't run (session locked), plaintext stays in memory; render guard hides it.
+  createEffect(
+    on(
+      presenting,
+      (p) => {
+        if (!p || decryptedContent() === null) return;
+        if (plainDirty()) void handleReEncrypt();
+        else setDecryptedContent(null);
+      },
+      { defer: true }
+    )
+  );
+  const hideEncrypted = () => presenting() && isEncrypted();
+
+  // Editor autosave/⌘S: decrypted note is saved re-encrypted, never as plaintext
+  const handleEditorSave = async (content: string) => {
+    const toSave = await contentToSave(
+      content,
+      { encrypted: isEncrypted(), unlocked: encryptionStore.isUnlocked(), viewingPlaintext: decryptedContent() !== null },
+      encryptBlock
+    );
+    if (toSave === null) return;
+    if (isEncrypted()) setPlainDirty(false);
+    await props.onSave?.(toSave);
   };
 
   // Parse frontmatter from content
@@ -209,7 +244,7 @@ export function EditorWithPreview(props: EditorWithPreviewProps) {
 
         <div class="flex items-center gap-2 flex-shrink-0">
           {/* Encryption controls */}
-          <Show when={props.content}>
+          <Show when={props.content && !presenting()}>
             <div class="flex items-center gap-1">
               {/* Lock toggle: empty = not encrypted, filled yellow = encrypted */}
               <button
@@ -335,7 +370,7 @@ export function EditorWithPreview(props: EditorWithPreviewProps) {
       </Show>
 
       {/* Frontmatter Editor */}
-      <Show when={showFrontmatter()}>
+      <Show when={showFrontmatter() && !hideEncrypted()}>
         <FrontmatterEditor
           frontmatter={frontmatter()}
           onChange={handleFrontmatterChange}
@@ -345,7 +380,10 @@ export function EditorWithPreview(props: EditorWithPreviewProps) {
       {/* Editor area */}
       <div class="flex-1 overflow-hidden">
         {/* Encrypted placeholder when content is encrypted and not decrypted */}
-        <Show when={isEncrypted() && !decryptedContent()}>
+        <Show when={hideEncrypted()}>
+          <div class="flex items-center justify-center h-full text-gray-500">🔒 Šifrovaný obsah skryt</div>
+        </Show>
+        <Show when={isEncrypted() && !decryptedContent() && !presenting()}>
           <div class="flex items-center justify-center h-full text-gray-500">
             <div class="text-center">
               <svg
@@ -365,17 +403,17 @@ export function EditorWithPreview(props: EditorWithPreviewProps) {
         </Show>
 
         {/* Normal editor/preview when not encrypted or decrypted */}
-        <Show when={!isEncrypted() || decryptedContent()}>
+        <Show when={!isEncrypted() || (decryptedContent() && !presenting())}>
           <Switch>
             {/* Source mode - just the editor */}
             <Match when={mode() === "source"}>
-              <Editor {...props} content={displayContent()} onChange={handleContentChange} />
+              <Editor {...props} content={displayContent()} onChange={handleContentChange} onSave={handleEditorSave} />
             </Match>
 
             {/* Split mode - editor and preview side by side */}
             <Match when={mode() === "split"}>
               <SplitView
-                left={<Editor {...props} content={displayContent()} onChange={handleContentChange} />}
+                left={<Editor {...props} content={displayContent()} onChange={handleContentChange} onSave={handleEditorSave} />}
                 right={<Preview content={displayContent()} basePath={props.absoluteFilePath} />}
                 initialRatio={0.5}
               />

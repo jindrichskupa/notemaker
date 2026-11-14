@@ -250,6 +250,7 @@ notemaker/
 | I-021 | **Hurl integration** | ✅ Hotovo | Hurl jako executable jazyk pro HTTP testing. `--verbose` output. Konfigurovatelná cesta v Vault Settings. |
 | I-022 | **Hurl syntax highlighting** | ✅ Hotovo | `src/lib/editor/hurl.ts` StreamParser (methods, HTTP status, sections, headers, queries/predicates, `{{templates}}`), lazy loaded. Jen editor - preview (highlight.js) Hurl nezná. |
 | I-023 | **Secrets v notebooku** | ✅ Hotovo | `env` bloky (dotenv) + vault-wide `.notemaker/env` (vždy šifrované, Vault Settings → Environment). Předává se jako env procesu, Hurl jako `HURL_SECRET_*` (maskované). Šifrované bloky se před spuštěním dešifrují. Hurl temp soubor mimo vault. Viz `docs/encryption.md`. |
+| I-024 | **Prezentační mód** | ✅ Hotovo (2026-11-14) | ⌘⇧P. Skryje vault name, sidebar, git, ⌘P/⌘K; allowlist příkazů v `registry.execute`; šifrovaný obsah → placeholder, neuložené úpravy se re-encryptnou. Cesta jen basename. Viz REQ-029. |
 
 ## Multiplatformní podpora
 

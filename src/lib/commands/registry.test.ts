@@ -2,8 +2,9 @@
  * Command registry tests
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { commandRegistry } from "./registry";
+import { setPresenting } from "../store/presentation";
 
 describe("CommandRegistry", () => {
   beforeEach(() => {
@@ -189,6 +190,23 @@ describe("CommandRegistry", () => {
       // Should find regardless of modifier order
       const cmdId = commandRegistry.getCommandByShortcut("Cmd+Shift+B");
       expect(cmdId).toBe("test.norm2");
+    });
+  });
+
+  describe("presentation gating", () => {
+    afterEach(() => setPresenting(false));
+
+    it("blocks non-allowlisted commands while presenting", () => {
+      const action = vi.fn();
+      commandRegistry.register({ id: "test.gated", label: "Gated", category: "Test", action });
+
+      setPresenting(true);
+      commandRegistry.execute("test.gated");
+      expect(action).not.toHaveBeenCalled();
+
+      setPresenting(false);
+      commandRegistry.execute("test.gated");
+      expect(action).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -8,6 +8,7 @@ import { parseNote } from "./lib/frontmatter/parser";
 import { vaultStore } from "./lib/store/vault";
 import { notebookStore } from "./lib/store/notebook";
 import { kanbanStore } from "./lib/store/kanban";
+import { presenting, setPresenting } from "./lib/store/presentation";
 import { isKanban } from "./lib/fs";
 import "./lib/store/theme"; // Initialize theme on load
 import { initializeSettings } from "./lib/settings";
@@ -135,6 +136,24 @@ function App() {
   const [viewingKanban, setViewingKanban] = createSignal(false);
 
   // Watch for notebook and kanban selection
+  // Presentation mode: close anything that lists notes or vault context
+  createEffect(() => {
+    if (!presenting()) return;
+    setShowCommandPalette(false);
+    setShowQuickOpen(false);
+    setShowSearchPanel(false);
+    setShowGitPanel(false);
+    setShowSettingsPanel(false);
+    setShowVaultSettingsDialog(false);
+    setShowExportDialog(false); // shows absolute path incl. vault dir
+    setShowOrphanAssets(false);
+    setShowNewNoteDialog(false);
+    setShowNewNotebookDialog(false);
+    setShowNewKanbanDialog(false);
+    setShowTemplateDialog(false);
+    setShowSaveAsTemplateDialog(false);
+  });
+
   createEffect(() => {
     const selectedPath = vaultStore.selectedPath();
     if (selectedPath && isNotebook(selectedPath)) {
@@ -378,7 +397,8 @@ function App() {
 
     const vault = vaultStore.vault();
     if (vault) {
-      return path.replace(vault.path + "/", "");
+      // Folders can reveal vault context → basename only while presenting
+      return presenting() ? path.split("/").pop()! : path.replace(vault.path + "/", "");
     }
     return path;
   };
@@ -404,13 +424,14 @@ function App() {
             </svg>
           </button>
           <h1 class="text-sm font-semibold text-blue-400">Notemaker</h1>
-          <Show when={vaultStore.vault()}>
+          <Show when={vaultStore.vault() && !presenting()}>
             <span class="text-xs text-gray-500">
               {vaultStore.vault()?.name}
             </span>
           </Show>
         </div>
 
+        <Show when={!presenting()}>
         <div class="flex items-center gap-2">
           <GitStatusIndicator onClick={() => setShowGitPanel(true)} />
           <button
@@ -430,12 +451,13 @@ function App() {
             <span class="font-mono text-xs">⌘K</span>
           </button>
         </div>
+        </Show>
       </header>
 
       {/* Main content */}
       <main class="flex-1 flex overflow-hidden">
         {/* Sidebar */}
-        <Show when={showSidebar()}>
+        <Show when={showSidebar() && !presenting()}>
           <Sidebar
             onOpenVault={handleOpenVault}
             onOpenVaultSettings={() => setShowVaultSettingsDialog(true)}
@@ -492,6 +514,12 @@ function App() {
           </Show>
         </div>
       </main>
+
+      <Show when={presenting()}>
+        <button class="presentation-exit" onClick={() => setPresenting(false)}>
+          Ukončit prezentaci
+        </button>
+      </Show>
 
       {/* Command Palette */}
       <CommandPalette

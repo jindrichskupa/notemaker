@@ -56,6 +56,7 @@ function handleKeyDown(e: KeyboardEvent): void {
       "editor.preview",        // Cmd+3
       "editor.cycle",          // Cmd+E
       "help.shortcuts",        // Cmd+/
+      "presentation.toggle",   // Cmd+Shift+P
     ];
 
     const isGlobalShortcut = globalShortcuts.includes(commandId);

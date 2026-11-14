@@ -5,6 +5,7 @@
 import { commandRegistry } from "./registry";
 import { vaultStore } from "../store/vault";
 import { recentVaultsStore } from "../store/recentVaults";
+import { togglePresenting } from "../store/presentation";
 import { settingsStore } from "../settings";
 import { gitInit } from "../git";
 import { convertNoteToNotebook, hasCodeBlocks } from "../convert";
@@ -278,6 +279,14 @@ export function registerCommands() {
   });
 
   // View commands
+  commandRegistry.register({
+    id: "presentation.toggle",
+    label: "Toggle Presentation Mode",
+    category: "View",
+    shortcut: "Cmd+Shift+P",
+    action: togglePresenting,
+  });
+
   commandRegistry.register({
     id: "sidebar.toggle",
     label: "Toggle Sidebar",

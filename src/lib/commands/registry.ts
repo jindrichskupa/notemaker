@@ -2,6 +2,8 @@
  * Command registry for keyboard shortcuts and command palette
  */
 
+import { presenting, isAllowedWhilePresenting } from "../store/presentation";
+
 export interface Command {
   id: string;
   label: string;
@@ -42,6 +44,7 @@ class CommandRegistry {
   execute(commandId: string): void {
     const command = this.commands.get(commandId);
     if (command) {
+      if (presenting() && !isAllowedWhilePresenting(commandId)) return;
       this.addToRecent(commandId);
       command.action();
     } else {
