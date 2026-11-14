@@ -5,6 +5,7 @@
  * For vault-specific settings (Git, Encryption config), use VaultSettingsDialog.
  */
 
+import { ask } from "@tauri-apps/plugin-dialog";
 import { createSignal, For, Show } from "solid-js";
 import { settingsStore, AppSettings } from "../lib/settings";
 
@@ -43,8 +44,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
   };
 
   // Reset to defaults
-  const handleReset = () => {
-    if (confirm("Reset all settings to defaults?")) {
+  const handleReset = async () => {
+    if (await ask("Reset all settings to defaults?", { title: "Reset settings", kind: "warning" })) {
       settingsStore.reset();
       setSettings(cloneSettings(settingsStore.get()));
     }

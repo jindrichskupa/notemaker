@@ -3,6 +3,7 @@
  */
 
 import { createSignal, createMemo, Show, onMount, onCleanup } from "solid-js";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { vaultStore, TreeNode } from "../lib/store/vault";
 import { TreeView, FileStatusInfo } from "./TreeView";
 import { ContextMenu, ContextMenuItem } from "./ContextMenu";
@@ -182,7 +183,7 @@ export function Sidebar(props: SidebarProps) {
         break;
 
       case "delete":
-        if (confirm(`Delete "${node.name}"?`)) {
+        if (await ask(`Delete "${node.name}"?`, { title: "Delete", kind: "warning" })) {
           await vaultStore.deleteItem(node.path);
         }
         break;

@@ -3,6 +3,7 @@
  */
 
 import { createSignal, createEffect, For, Show } from "solid-js";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { vaultStore } from "../lib/store/vault";
 import {
   gitStatus,
@@ -248,7 +249,7 @@ export function GitPanel(props: GitPanelProps) {
     const vault = vaultStore.vault();
     if (!vault) return;
 
-    if (!confirm(`Discard changes to "${filePath}"? This cannot be undone.`)) {
+    if (!(await ask(`Discard changes to "${filePath}"? This cannot be undone.`, { title: "Discard changes", kind: "warning" }))) {
       return;
     }
 

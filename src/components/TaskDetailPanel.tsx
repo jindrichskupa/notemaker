@@ -1,4 +1,5 @@
 import { Show, createSignal, createEffect } from "solid-js";
+import { ask } from "@tauri-apps/plugin-dialog";
 import type { KanbanTask, TaskStatus, TaskPriority } from "../lib/fs";
 import { kanbanStore, COLUMNS, COLUMN_LABELS } from "../lib/store/kanban";
 import { Editor } from "./Editor";
@@ -42,7 +43,7 @@ export function TaskDetailPanel(props: TaskDetailPanelProps) {
   };
 
   const handleDelete = async () => {
-    if (confirm("Delete this task?")) {
+    if (await ask("Delete this task?", { title: "Delete task", kind: "warning" })) {
       await kanbanStore.removeTask(props.task.id);
       props.onClose();
     }
