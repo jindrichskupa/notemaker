@@ -2,6 +2,26 @@
 
 All notable changes to Notemaker will be documented in this file.
 
+## [0.8.0] - 2026-12-02
+
+### Security
+
+- **Encrypted notes autosave** - Editor autosave no longer writes decrypted plaintext to disk; saves are re-encrypted
+
+### Features
+
+- **Presentation Mode** - `Cmd+Shift+P` hides vault name, sidebar, git status and note lists, blocks non-allowlisted commands and locks encrypted content behind a placeholder
+- **Notebook env variables and secrets** - Env blocks and encrypted vault `.notemaker/env` are passed to code blocks as process env (Hurl: `HURL_SECRET_*`); encrypted blocks are decrypted before running
+
+### Fixes
+
+- **Notebook rename** - Renaming a notebook keeps its `.md` suffix instead of turning it into a plain folder
+- **Confirmation dialogs** - Replaced non-working `confirm()` with Tauri `ask()`; removing encryption now asks first
+- **Recipients encryption unlock** - Own identity is used to unlock, with fallback to `identity_file` (fixes "Session not unlocked")
+- **Hurl temp file** - Moved out of the vault
+
+---
+
 ## [0.7.0] - 2026-10-20
 
 ### Security
