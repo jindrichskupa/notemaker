@@ -337,7 +337,8 @@ function createVaultStore() {
     if (!node) return;
 
     const directory = fs.getParentPath(oldPath);
-    const newPath = `${directory}/${newName}${node.type === "file" ? ".md" : ""}`;
+    // Dialog strips ".md" from both notes and notebooks (folders ending with .md) → re-add
+    const newPath = `${directory}/${newName}${node.name.endsWith(".md") ? ".md" : ""}`;
 
     await fs.renameNote(oldPath, newPath);
 
